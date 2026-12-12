@@ -30,6 +30,8 @@ builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<Seeder>();
 builder.Services.AddSingleton<MonthKeeper>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<MonthKeeper>());
+builder.Services.AddSingleton<VoteKeeper>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<VoteKeeper>());
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

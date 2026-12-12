@@ -61,10 +61,11 @@ public class ApiTests : IAsyncLifetime
         var max = await _factory.LoginAsync("max", "toni2026");
         var vote = (await State(max)).Votes.Single();
 
-        // Seeded ballots: Max ja, Sophie nein. Jonas tips it to ja.
+        // Seeded ballots: Max ja, Sophie nein. Jonas' ja tips it, and his ballot
+        // closes the vote without anybody evaluating it.
         var jonas = await _factory.LoginAsync("jonas", "toni");
-        (await jonas.PutAsJsonAsync($"/api/votes/{vote.Id}/ballot", new BallotRequest("ja"))).EnsureSuccessStatusCode();
-        var resolved = await (await jonas.PostAsync($"/api/votes/{vote.Id}/resolve", null)).Content.ReadFromJsonAsync<VoteDto>();
+        var res = await jonas.PutAsJsonAsync($"/api/votes/{vote.Id}/ballot", new BallotRequest("ja"));
+        var resolved = await res.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<VoteDto>();
 
         Assert.Equal("angenommen", resolved!.Status);
         var state = await State(max);
@@ -76,6 +77,98 @@ public class ApiTests : IAsyncLifetime
         var past = history!.Single(v => v.Id == vote.Id);
         Assert.Equal("angenommen", past.Status);
         Assert.Equal(3, past.Ballots.Count);
+    }
+
+    [Fact]
+    public async Task State_tells_who_can_vote_and_after_how_many_ballots()
+    {
+        var state = await State(_factory.CreateClient());
+        Assert.Equal(3, state.Voters.Count);
+        Assert.Equal(2, state.Quorum);
+        Assert.True(state.Votes.Single().EndsAt > DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task Vote_with_one_ballot_stays_open()
+    {
+        var lena = await _factory.LoginAsync("lena", "toni");
+        var vote = (await State(lena)).Votes.Single();
+        // Three can vote, at least two must: one ballot decides nothing yet.
+        var fresh = await (await lena.PostAsJsonAsync("/api/votes", new StrikeRequest(vote.PersonId, vote.PeriodId, "Neu")))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<VoteDto>();
+        var after = await (await lena.PutAsJsonAsync($"/api/votes/{fresh!.Id}/ballot", new BallotRequest("ja")))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<VoteDto>();
+
+        Assert.Equal("offen", after!.Status);
+        Assert.InRange(after.EndsAt - after.CreatedAt, TimeSpan.FromHours(2.9), TimeSpan.FromHours(3.1));
+    }
+
+    [Fact]
+    public async Task Vote_closes_when_its_time_is_up()
+    {
+        var keeper = _factory.Services.GetRequiredService<VoteKeeper>();
+        var vote = (await State(_factory.CreateClient())).Votes.Single();
+
+        Assert.Equal(0, await keeper.CloseDueAsync(DateTimeOffset.UtcNow));
+        Assert.Equal(1, await keeper.CloseDueAsync(vote.EndsAt.AddMinutes(1)));
+
+        Assert.Empty((await State(_factory.CreateClient())).Votes);
+        var history = await _factory.CreateClient().GetFromJsonAsync<List<VoteDto>>("/api/votes/history");
+        Assert.Equal("abgelehnt", history!.Single(v => v.Id == vote.Id).Status); // 1:1 is no majority for a strike
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    [InlineData(6, 2)]
+    [InlineData(7, 3)]
+    [InlineData(9, 3)]
+    [InlineData(12, 4)]
+    public void Quorum_is_a_third_but_at_least_two(int voters, int quorum) =>
+        Assert.Equal(quorum, VoteRules.Quorum(voters));
+
+    [Fact]
+    public async Task Only_admins_close_a_vote_early()
+    {
+        var lena = await _factory.LoginAsync("lena", "toni");
+        var vote = (await State(lena)).Votes.Single();
+        Assert.Equal(HttpStatusCode.Forbidden, (await lena.PostAsync($"/api/votes/{vote.Id}/resolve", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Double_strike_adds_two()
+    {
+        var lena = await _factory.LoginAsync("lena", "toni");
+        var state = await State(lena);
+        var person = state.People[2].Id;
+        var before = state.Strikes.Count(s => s.PersonId == person);
+
+        (await lena.PostAsJsonAsync("/api/strikes", new StrikeRequest(person, state.Periods[0].Id, "Doppelt gemoppelt", 2)))
+            .EnsureSuccessStatusCode();
+        Assert.Equal(before + 2, (await State(lena)).Strikes.Count(s => s.PersonId == person));
+
+        var three = await lena.PostAsJsonAsync("/api/strikes", new StrikeRequest(person, state.Periods[0].Id, "Zu viel", 3));
+        Assert.Equal(HttpStatusCode.BadRequest, three.StatusCode);
+    }
+
+    [Fact]
+    public async Task Accepted_double_vote_adds_two_strikes()
+    {
+        var lena = await _factory.LoginAsync("lena", "toni");
+        var jonas = await _factory.LoginAsync("jonas", "toni");
+        var state = await State(lena);
+        var person = state.People[3].Id;
+        var vote = await (await lena.PostAsJsonAsync("/api/votes", new StrikeRequest(person, state.Periods[0].Id, "Doppelt", 2)))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<VoteDto>();
+        Assert.Equal(2, vote!.Count);
+
+        (await lena.PutAsJsonAsync($"/api/votes/{vote.Id}/ballot", new BallotRequest("ja"))).EnsureSuccessStatusCode();
+        var closed = await (await jonas.PutAsJsonAsync($"/api/votes/{vote.Id}/ballot", new BallotRequest("ja")))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<VoteDto>();
+
+        Assert.Equal("angenommen", closed!.Status);
+        Assert.Equal(2, (await State(lena)).Strikes.Count(s => s.PersonId == person && s.Reason == "Doppelt"));
     }
 
     [Fact]
@@ -94,7 +187,7 @@ public class ApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Tied_vote_is_rejected_without_strike()
+    public async Task Admin_closes_tied_vote_without_strike()
     {
         var max = await _factory.LoginAsync("max", "toni2026");
         var vote = (await State(max)).Votes.Single();

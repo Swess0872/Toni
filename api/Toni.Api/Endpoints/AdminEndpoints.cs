@@ -17,6 +17,17 @@ public static class AdminEndpoints
         api.MapDelete("/votes/{id:guid}", async (Guid id, ToniDb db) =>
             await db.Votes.Where(v => v.Id == id).ExecuteDeleteAsync() > 0 ? Results.NoContent() : Http.NotFound("Abstimmung"));
 
+        // Votes close by themselves (see VoteRules); an admin may close one early, even without ballots.
+        api.MapPost("/votes/{id:guid}/resolve", async (Guid id, ToniDb db) =>
+        {
+            var vote = await db.Votes.Include(v => v.Ballots).FirstOrDefaultAsync(v => v.Id == id);
+            if (vote is null) return Http.NotFound("Abstimmung");
+            if (vote.Status != VoteStatus.Offen) return Http.Error("Die Abstimmung ist bereits ausgewertet.", StatusCodes.Status409Conflict);
+            VoteRules.Close(db, vote, DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync();
+            return Results.Ok(VoteDto.From(vote));
+        });
+
         // ---- Personen ----
         api.MapPost("/people", async (PersonCreateRequest req, ToniDb db) =>
         {

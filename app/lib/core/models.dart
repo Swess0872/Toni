@@ -106,8 +106,10 @@ class Vote {
     required this.personId,
     required this.periodId,
     required this.reason,
+    this.count = 1,
     required this.createdBy,
     required this.createdAt,
+    this.endsAt,
     required this.status,
     this.resolvedAt,
     required this.ballots,
@@ -117,8 +119,12 @@ class Vote {
   final String personId;
   final String periodId;
   final String reason;
+  /// Strikes if accepted: 1, or 2 for a double strike.
+  final int count;
   final String? createdBy;
   final DateTime createdAt;
+  /// When an open vote closes by itself; null from an older server.
+  final DateTime? endsAt;
   final String status;
   final DateTime? resolvedAt;
   /// personId → "ja" | "nein".
@@ -132,8 +138,10 @@ class Vote {
         personId: j['personId'] as String,
         periodId: j['periodId'] as String,
         reason: j['reason'] as String,
+        count: j['count'] as int? ?? 1,
         createdBy: j['createdBy'] as String?,
         createdAt: DateTime.parse(j['createdAt'] as String),
+        endsAt: j['endsAt'] == null ? null : DateTime.parse(j['endsAt'] as String),
         status: j['status'] as String,
         resolvedAt: j['resolvedAt'] == null ? null : DateTime.parse(j['resolvedAt'] as String),
         ballots: (j['ballots'] as Map<String, dynamic>).map((k, v) => MapEntry(k, v as String)),
@@ -167,18 +175,31 @@ class DemoLogin {
 }
 
 class ToniData {
-  const ToniData({this.people = const [], this.periods = const [], this.strikes = const [], this.votes = const []});
+  const ToniData({
+    this.people = const [],
+    this.periods = const [],
+    this.strikes = const [],
+    this.votes = const [],
+    this.voters,
+    this.quorum,
+  });
 
   final List<Person> people;
   final List<Period> periods;
   final List<Strike> strikes;
   final List<Vote> votes;
+  /// People who can vote (active, with a login); null from an older server.
+  final List<String>? voters;
+  /// Ballots after which an open vote is counted; null from an older server.
+  final int? quorum;
 
   factory ToniData.fromJson(Map<String, dynamic> j) => ToniData(
         people: [for (final p in j['people'] as List) Person.fromJson(p as Map<String, dynamic>)],
         periods: [for (final p in j['periods'] as List) Period.fromJson(p as Map<String, dynamic>)],
         strikes: [for (final s in j['strikes'] as List) Strike.fromJson(s as Map<String, dynamic>)],
         votes: [for (final v in j['votes'] as List) Vote.fromJson(v as Map<String, dynamic>)],
+        voters: (j['voters'] as List?)?.cast<String>(),
+        quorum: j['quorum'] as int?,
       );
 }
 

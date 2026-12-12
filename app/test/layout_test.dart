@@ -97,6 +97,9 @@ void main() {
   testWidgets('overview with a running vote and many strikes', (tester) async {
     await _pump(tester, Overview(onRequireLogin: () {}));
     expect(find.text('Strich!'), findsOneWidget);
+    // Outside TV mode the year and all-time podiums stay visible below a running vote.
+    expect(find.text('Monatssiege'), findsOneWidget);
+    expect(find.text('Jahressiege'), findsOneWidget);
   });
 
   testWidgets('who voted what, live and past', (tester) async {

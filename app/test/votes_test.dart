@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toni/core/format.dart';
 import 'package:toni/core/models.dart';
 import 'package:toni/ui/votes.dart';
 
@@ -20,5 +21,12 @@ void main() {
     expect(voteForStrike(strike, votes)?.id, 'it');
     expect(voteForStrike(strike, votes.take(3).toList())?.id, 'older');
     expect(voteForStrike(strike, [votes[1], votes[2]]), isNull);
+  });
+
+  test('time left until a vote closes', () {
+    final now = DateTime.utc(2026, 12, 12, 10);
+    expect(timeLeft(now.add(const Duration(hours: 5, minutes: 10)), now), 'noch 6 Std');
+    expect(timeLeft(now.add(const Duration(minutes: 12)), now), 'noch 12 Min');
+    expect(timeLeft(now.subtract(const Duration(minutes: 1)), now), 'endet gleich');
   });
 }

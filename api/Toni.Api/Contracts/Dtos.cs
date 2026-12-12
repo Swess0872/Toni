@@ -18,11 +18,11 @@ public record StrikeDto(Guid Id, Guid PersonId, Guid PeriodId, string Reason, Da
 }
 
 public record VoteDto(
-    Guid Id, Guid PersonId, Guid PeriodId, string Reason, Guid? CreatedBy, DateTimeOffset CreatedAt,
-    string Status, DateTimeOffset? ResolvedAt, Dictionary<Guid, string> Ballots)
+    Guid Id, Guid PersonId, Guid PeriodId, string Reason, int Count, Guid? CreatedBy, DateTimeOffset CreatedAt,
+    DateTimeOffset EndsAt, string Status, DateTimeOffset? ResolvedAt, Dictionary<Guid, string> Ballots)
 {
     public static VoteDto From(Vote v) => new(
-        v.Id, v.PersonId, v.PeriodId, v.Reason, v.CreatedBy, v.CreatedAt, v.Status, v.ResolvedAt,
+        v.Id, v.PersonId, v.PeriodId, v.Reason, v.Count, v.CreatedBy, v.CreatedAt, v.EndsAt, v.Status, v.ResolvedAt,
         v.Ballots.ToDictionary(b => b.PersonId, b => b.Choice));
 }
 
@@ -31,10 +31,15 @@ public record UserDto(Guid Id, string Username, string Role, Guid? PersonId)
     public static UserDto From(User u) => new(u.Id, u.Username, u.Role, u.PersonId);
 }
 
-/// <summary>Everything the overview needs in one round trip; the client derives leaderboards from it.</summary>
+/// <summary>
+/// Everything the overview needs in one round trip; the client derives leaderboards from it.
+/// <paramref name="Voters"/> are the people who can vote (active, with a login); after <paramref name="Quorum"/>
+/// ballots an open vote is counted without waiting for its time to run out.
+/// </summary>
 public record StateDto(
     IReadOnlyList<PersonDto> People, IReadOnlyList<PeriodDto> Periods,
-    IReadOnlyList<StrikeDto> Strikes, IReadOnlyList<VoteDto> Votes);
+    IReadOnlyList<StrikeDto> Strikes, IReadOnlyList<VoteDto> Votes,
+    IReadOnlyList<Guid> Voters, int Quorum);
 
 public record DemoLoginDto(string Username, string Password, string Role);
 public record ConfigDto(IReadOnlyList<DemoLoginDto> DemoLogins);
@@ -42,7 +47,8 @@ public record ConfigDto(IReadOnlyList<DemoLoginDto> DemoLogins);
 public record LoginRequest(string Username, string Password);
 public record LoginResponse(string Token, UserDto User);
 
-public record StrikeRequest(Guid PersonId, Guid PeriodId, string Reason);
+/// <summary><paramref name="Count"/>: 1 (default) or 2 for a double strike.</summary>
+public record StrikeRequest(Guid PersonId, Guid PeriodId, string Reason, int? Count = null);
 public record BallotRequest(string Choice);
 
 public record PersonCreateRequest(string Name);

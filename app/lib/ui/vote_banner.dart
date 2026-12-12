@@ -94,7 +94,7 @@ class VoteBanner extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Text(
-                        '$voted/${sel.activePeople.length} abgestimmt · ${timeAgo(vote.createdAt)}',
+                        '$voted/${sel.voters.length} abgestimmt · ${vote.endsAt == null ? timeAgo(vote.createdAt) : timeLeft(vote.endsAt!)}',
                         style: t.mono(size: 12, color: hovered ? t.text : null),
                       ),
                       const SizedBox(width: 6),
@@ -111,7 +111,7 @@ class VoteBanner extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text.rich(
                       TextSpan(children: [
-                        const TextSpan(text: 'Strich für '),
+                        TextSpan(text: vote.count == 2 ? 'Doppelstrich für ' : 'Strich für '),
                         TextSpan(text: target?.name ?? '—', style: TextStyle(color: vb)),
                         const TextSpan(text: '?'),
                       ]),
@@ -151,6 +151,14 @@ class VoteBanner extends StatelessWidget {
                 ]),
               ),
               Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  _closesWhen(sel.quorum, vote.endsAt),
+                  textAlign: TextAlign.center,
+                  style: t.body(size: 12.5, color: t.dim),
+                ),
+              ),
+              Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Center(
                   child: TextButton.icon(
@@ -182,12 +190,23 @@ class VoteBanner extends StatelessWidget {
                     ),
                   ),
                 ]),
-                const SizedBox(height: 10),
-                DashedButton(
-                  full: true,
-                  onPressed: voted == 0 || store.offline ? null : () => guarded(context, () => store.resolveVote(vote.id)),
-                  child: const Text('Abstimmung auswerten →'),
-                ),
+                if (store.isAdmin) ...[
+                  const SizedBox(height: 10),
+                  DashedButton(
+                    full: true,
+                    onPressed: store.offline
+                        ? null
+                        : () async {
+                            final result = ja > nein ? '${vote.count == 2 ? '2 Striche' : 'Strich'} für ${target?.name ?? '—'}' : 'Freispruch';
+                            if (await confirmAction(context, 'Abstimmung jetzt abschliessen? Stand $ja:$nein — $result.',
+                                    confirmLabel: 'Abschliessen') &&
+                                context.mounted) {
+                              await guarded(context, () => store.resolveVote(vote.id));
+                            }
+                          },
+                    child: const Text('Jetzt abschliessen (Admin) →'),
+                  ),
+                ],
               ] else
                 Btn(variant: BtnVariant.ghost, size: BtnSize.lg, icon: Ic.lock, full: true, onPressed: onRequireLogin, child: const Text('Zum Abstimmen anmelden')),
             ]),
@@ -196,6 +215,17 @@ class VoteBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How the vote ends by itself, e.g. "Ausgewertet nach 2 Stimmen, spätestens um 18:30".
+String _closesWhen(int quorum, DateTime? endsAt) {
+  final votes = quorum == 1 ? '1 Stimme' : '$quorum Stimmen';
+  if (endsAt == null) return 'Ausgewertet nach $votes';
+  final l = endsAt.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final today = DateTime.now();
+  final day = l.year == today.year && l.month == today.month && l.day == today.day ? '' : 'am ${two(l.day)}.${two(l.month)}. ';
+  return 'Ausgewertet nach $votes, spätestens ${day}um ${two(l.hour)}:${two(l.minute)}';
 }
 
 class _VChip extends StatelessWidget {

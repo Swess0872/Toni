@@ -24,11 +24,9 @@ class Overview extends StatelessWidget {
     final ff = formFactorOf(context);
     final votes = sel.openVotes;
 
-    final top = votes.isNotEmpty
-        ? Column(children: [
-            for (final v in votes) ...[VoteBanner(key: ValueKey(v.id), vote: v, onRequireLogin: onRequireLogin), const SizedBox(height: 14)],
-          ])
-        : const Padding(padding: EdgeInsets.only(bottom: 18), child: WideBoard());
+    final banners = [
+      for (final v in votes) ...[VoteBanner(key: ValueKey(v.id), vote: v, onRequireLogin: onRequireLogin), const SizedBox(height: 14)],
+    ];
 
     final lists = [
       for (final p in sel.livePeriods())
@@ -43,7 +41,8 @@ class Overview extends StatelessWidget {
     ];
 
     if (ff == FormFactor.tv) {
-      // Wall display: live votes / podium on the left, all live rankings on the right.
+      // Wall display: live votes, or else the rotating podium, on the left; all live rankings on the right.
+      final top = votes.isNotEmpty ? Column(children: banners) : const WideBoard();
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(flex: 5, child: top),
         const SizedBox(width: 20),
@@ -51,8 +50,14 @@ class Overview extends StatelessWidget {
       ]);
     }
 
+    // Phone and desktop: live votes, then year and all-time podium below each other, then the rankings.
+    final year = sel.currentYear;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      top,
+      ...banners,
+      ScopeBoard(title: 'Jahr $year', sub: 'Monatssiege', rows: sel.yearWins(year), scope: YearScope(year)),
+      const SizedBox(height: 16),
+      ScopeBoard(title: 'Gesamt', sub: 'Jahressiege', rows: sel.yearTitles(), scope: const AllScope()),
+      const SizedBox(height: 18),
       _Grid(columns: ff == FormFactor.desktop ? 3 : 1, children: lists),
     ]);
   }
@@ -133,7 +138,6 @@ class _WideBoardState extends State<WideBoard> {
       (key: 'alle', title: 'Gesamt', sub: 'Jahressiege', rows: sel.yearTitles(), scope: const AllScope()),
     ];
     final v = views[_idx];
-    void pick(Person p) => showPersonDetail(context, p, v.scope);
 
     return MouseRegion(
       onHover: (_) => _interacted(),
@@ -149,34 +153,31 @@ class _WideBoardState extends State<WideBoard> {
           onPointerDown: (_) => _interacted(),
           child: Panel(
             child: Column(children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(v.title, style: t.head(size: 19)),
-                    const SizedBox(height: 3),
-                    Text(v.sub, style: t.body(size: 12.5, color: t.dim)),
-                  ]),
-                ),
-                for (var i = 0; i < views.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 7),
-                    child: Pressable(
-                      onTap: () => setState(() => _idx = i),
-                      semanticLabel: views[i].title,
-                      radius: BorderRadius.circular(99),
-                      child: Padding(
-                        // Bigger hit area than the 6px dot.
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: i == _idx ? 30 : 22,
-                          height: 6,
-                          decoration: BoxDecoration(color: i == _idx ? t.acid : t.bg3, borderRadius: BorderRadius.circular(99)),
+              _BoardHead(
+                title: v.title,
+                sub: v.sub,
+                trailing: [
+                  for (var i = 0; i < views.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 7),
+                      child: Pressable(
+                        onTap: () => setState(() => _idx = i),
+                        semanticLabel: views[i].title,
+                        radius: BorderRadius.circular(99),
+                        child: Padding(
+                          // Bigger hit area than the 6px dot.
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: i == _idx ? 30 : 22,
+                            height: 6,
+                            decoration: BoxDecoration(color: i == _idx ? t.acid : t.bg3, borderRadius: BorderRadius.circular(99)),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ]),
+                ],
+              ),
               const SizedBox(height: 14),
               AnimatedSwitcher(
                 // Still rotates with "reduce motion", just without the slide.
@@ -186,24 +187,80 @@ class _WideBoardState extends State<WideBoard> {
                   opacity: anim,
                   child: SlideTransition(position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(anim), child: child),
                 ),
-                child: Column(key: ValueKey(v.key), children: [
-                  Podium(rows: v.rows, onPick: pick),
-                  // Podium shows 3, the chips the next 7 — 10 people before "Mehr anzeigen".
-                  if (v.rows.length > 3)
-                    ShowMore(
-                      total: v.rows.length - 3,
-                      limit: 7,
-                      builder: (context, visible) => Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                        for (var i = 3; i < 3 + visible; i++) _RestChip(rank: i + 1, row: v.rows[i], onTap: () => pick(v.rows[i].person)),
-                      ]),
-                    ),
-                ]),
+                child: _BoardBody(key: ValueKey(v.key), rows: v.rows, scope: v.scope),
               ),
             ]),
           ),
         ),
       ),
     );
+  }
+}
+
+/// One fixed podium (year or all time), without rotation.
+class ScopeBoard extends StatelessWidget {
+  const ScopeBoard({super.key, required this.title, required this.sub, required this.rows, required this.scope});
+
+  final String title;
+  final String sub;
+  final List<Ranked> rows;
+  final Scope scope;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        child: Column(children: [
+          _BoardHead(title: title, sub: sub),
+          const SizedBox(height: 14),
+          _BoardBody(rows: rows, scope: scope),
+        ]),
+      );
+}
+
+class _BoardHead extends StatelessWidget {
+  const _BoardHead({required this.title, required this.sub, this.trailing = const []});
+
+  final String title;
+  final String sub;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: t.head(size: 19)),
+          const SizedBox(height: 3),
+          Text(sub, style: t.body(size: 12.5, color: t.dim)),
+        ]),
+      ),
+      ...trailing,
+    ]);
+  }
+}
+
+/// Podium for the top 3, chips for the next ones.
+class _BoardBody extends StatelessWidget {
+  const _BoardBody({super.key, required this.rows, required this.scope});
+
+  final List<Ranked> rows;
+  final Scope scope;
+
+  @override
+  Widget build(BuildContext context) {
+    void pick(Person p) => showPersonDetail(context, p, scope);
+    return Column(children: [
+      Podium(rows: rows, onPick: pick),
+      // Podium shows 3, the chips the next 7 — 10 people before "Mehr anzeigen".
+      if (rows.length > 3)
+        ShowMore(
+          total: rows.length - 3,
+          limit: 7,
+          builder: (context, visible) => Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+            for (var i = 3; i < 3 + visible; i++) _RestChip(rank: i + 1, row: rows[i], onTap: () => pick(rows[i].person)),
+          ]),
+        ),
+    ]);
   }
 }
 

@@ -6,6 +6,8 @@ public class ToniOptions
     public string JwtKey { get; set; } = "";
     /// <summary>Sessions stay valid this long ("angemeldet bleiben").</summary>
     public int SessionDays { get; set; } = 90;
+    /// <summary>An open vote closes by itself after this many hours.</summary>
+    public int VoteHours { get; set; } = 3;
     /// <summary>
     /// Fills an empty database with the prototype's demo group and shows the
     /// demo-login chips in the login modal. Only for local/staging builds.

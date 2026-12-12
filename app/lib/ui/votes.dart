@@ -42,7 +42,7 @@ class _VoteDetail extends StatelessWidget {
     final open = v.status == 'offen';
     final ja = [for (final e in v.ballots.entries) if (e.value == 'ja') sel.person(e.key)].nonNulls.toList();
     final nein = [for (final e in v.ballots.entries) if (e.value == 'nein') sel.person(e.key)].nonNulls.toList();
-    final missing = open ? sel.activePeople.where((p) => !v.ballots.containsKey(p.id)).toList() : <Person>[];
+    final missing = open ? sel.voters.where((p) => !v.ballots.containsKey(p.id)).toList() : <Person>[];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _VoteSummary(vote: v),
@@ -66,7 +66,7 @@ class _VoteSummary extends StatelessWidget {
     final sel = context.watch<ToniStore>().sel;
     final target = sel.person(vote.personId);
     final (label, color) = switch (vote.status) {
-      'angenommen' => ('STRICH', t.jaText),
+      'angenommen' => (vote.count == 2 ? 'DOPPELSTRICH' : 'STRICH', t.jaText),
       'abgelehnt' => ('FREISPRUCH', t.neinText),
       _ => ('LÄUFT', t.magentaText),
     };

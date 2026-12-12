@@ -47,6 +47,14 @@ class Selectors {
 
   List<Vote> get openVotes => data.votes.where((v) => v.status == 'offen').toList();
 
+  /// People who can vote; falls back to everyone active for an older server.
+  late final List<Person> voters = data.voters == null
+      ? activePeople
+      : [for (final id in data.voters!) person(id)].nonNulls.toList();
+
+  /// Ballots after which a vote is counted: a third of the voters, at least two (the server decides).
+  int get quorum => data.quorum ?? ((voters.length + 2) ~/ 3).clamp(voters.length < 2 ? 1 : 2, voters.isEmpty ? 1 : voters.length);
+
   /// Periods newest first: by year, then months by month, occasions after months.
   List<Period> periodsNewestFirst() => [...data.periods]..sort(_newestFirst);
 

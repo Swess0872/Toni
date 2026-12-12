@@ -60,3 +60,12 @@ String timeAgo(DateTime at, [DateTime? now]) {
   final l = at.toLocal();
   return '${l.day.toString().padLeft(2, '0')}. ${_monthsShortDe[l.month - 1]}';
 }
+
+/// Time left until [end], e.g. "noch 5 Std" or "noch 12 Min".
+String timeLeft(DateTime end, [DateTime? now]) {
+  final d = end.difference(now ?? DateTime.now()).inSeconds;
+  if (d <= 0) return 'endet gleich';
+  if (d < 3600) return 'noch ${(d + 59) ~/ 60} Min';
+  if (d < 86400 * 2) return 'noch ${(d + 3599) ~/ 3600} Std';
+  return 'noch ${d ~/ 86400} Tage';
+}

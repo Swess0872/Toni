@@ -202,11 +202,13 @@ class ToniStore extends ChangeNotifier {
 
   // ---- Striche & Abstimmungen ----------------------------------------------
 
-  Future<void> addStrike(String personId, String periodId, String reason) =>
-      _do(() => api.post('/strikes', {'personId': personId, 'periodId': periodId, 'reason': reason}));
+  /// [count] 2 adds a double strike.
+  Future<void> addStrike(String personId, String periodId, String reason, {int count = 1}) =>
+      _do(() => api.post('/strikes', {'personId': personId, 'periodId': periodId, 'reason': reason, 'count': count}));
 
-  Future<void> startVote(String personId, String periodId, String reason) =>
-      _do(() => api.post('/votes', {'personId': personId, 'periodId': periodId, 'reason': reason}));
+  /// [count] 2: an accepted vote gives a double strike.
+  Future<void> startVote(String personId, String periodId, String reason, {int count = 1}) =>
+      _do(() => api.post('/votes', {'personId': personId, 'periodId': periodId, 'reason': reason, 'count': count}));
 
   Future<void> castVote(String voteId, String choice) =>
       _do(() => api.put('/votes/$voteId/ballot', {'choice': choice}));

@@ -18,12 +18,14 @@ public static class PublicEndpoints
             var strikes = await db.Strikes.AsNoTracking().ToListAsync();
             var votes = await db.Votes.AsNoTracking().Include(v => v.Ballots)
                 .Where(v => v.Status == VoteStatus.Offen).ToListAsync();
+            var voters = await VoteRules.VotersAsync(db);
             // Sorted in memory: small tables, and SQLite (tests) cannot order by DateTimeOffset.
             return new StateDto(
                 people.OrderBy(p => p.CreatedAt).Select(PersonDto.From).ToList(),
                 periods.Select(PeriodDto.From).ToList(),
                 strikes.Select(StrikeDto.From).ToList(),
-                votes.OrderBy(v => v.CreatedAt).Select(VoteDto.From).ToList());
+                votes.OrderBy(v => v.CreatedAt).Select(VoteDto.From).ToList(),
+                voters, VoteRules.Quorum(voters.Count));
         });
 
         // Evaluated votes with who voted what, newest first. Open ones are part of /state.

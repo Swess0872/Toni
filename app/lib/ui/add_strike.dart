@@ -21,6 +21,7 @@ class AddStrikeForm extends StatefulWidget {
 class _AddStrikeFormState extends State<AddStrikeForm> {
   String? _personId;
   String? _periodId;
+  int _count = 1;
   final _reason = TextEditingController();
   String? _flash;
   bool _busy = false;
@@ -54,9 +55,9 @@ class _AddStrikeFormState extends State<AddStrikeForm> {
     final ok = await guarded(context, () async {
       final reason = _reason.text.trim();
       if (vote) {
-        await store.startVote(_personId!, _periodId!, reason);
+        await store.startVote(_personId!, _periodId!, reason, count: _count);
       } else {
-        await store.addStrike(_personId!, _periodId!, reason);
+        await store.addStrike(_personId!, _periodId!, reason, count: _count);
       }
     });
     if (!mounted) return;
@@ -79,7 +80,7 @@ class _AddStrikeFormState extends State<AddStrikeForm> {
     final valid = _personId != null && _periodId != null && _reason.text.trim().length > 2 && !_busy && !store.offline;
     final phone = formFactorOf(context) == FormFactor.phone;
 
-    if (_flash != null) return _Flash(vote: _flash == 'abstimmung');
+    if (_flash != null) return _Flash(vote: _flash == 'abstimmung', count: _count);
 
     Widget step(int n, Widget field) => phone
         ? field
@@ -171,6 +172,19 @@ class _AddStrikeFormState extends State<AddStrikeForm> {
           ]),
         ),
       ),
+      step(
+        4,
+        Field(
+          label: 'Wie viele?',
+          hint: 'doppelt gibt zwei Striche',
+          child: Seg<int>(
+            full: true,
+            value: _count,
+            options: const [(1, 'Einfach'), (2, 'Doppelt')],
+            onChanged: (v) => setState(() => _count = v),
+          ),
+        ),
+      ),
       const SizedBox(height: 6),
       if (MediaQuery.sizeOf(context).width < 420)
         Column(children: [actions[0], const SizedBox(height: 11), actions[1]])
@@ -181,7 +195,7 @@ class _AddStrikeFormState extends State<AddStrikeForm> {
         TextSpan(children: [
           const TextSpan(text: 'Bei '),
           TextSpan(text: 'Abstimmung', style: TextStyle(color: t.magentaText, fontWeight: FontWeight.w700)),
-          const TextSpan(text: ' entscheidet ihr per einfacher Mehrheit (mehr Ja als Nein).'),
+          const TextSpan(text: ' gibt es den Strich bei mehr Ja als Nein — ausgewertet nach einem Drittel der Stimmen, spätestens nach 3 Std.'),
         ]),
         textAlign: TextAlign.center,
         style: t.body(size: 12.5, color: t.dim),
@@ -242,9 +256,10 @@ class _NameChip extends StatelessWidget {
 }
 
 class _Flash extends StatelessWidget {
-  const _Flash({required this.vote});
+  const _Flash({required this.vote, required this.count});
 
   final bool vote;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +284,11 @@ class _Flash extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 320),
           child: Text(
-            vote ? 'Abstimmung gestartet — sie läuft jetzt auf der Übersicht.' : 'Strich eingetragen. Glückwunsch zur Schande.',
+            vote
+                ? 'Abstimmung gestartet — sie läuft jetzt auf der Übersicht.'
+                : count == 2
+                    ? 'Doppelstrich eingetragen. Doppelte Schande.'
+                    : 'Strich eingetragen. Glückwunsch zur Schande.',
             textAlign: TextAlign.center,
             style: t.head(size: 16, weight: FontWeight.w600),
           ),

@@ -141,7 +141,8 @@ public class Seeder(ToniDb db, IPasswordHasher<User> hasher, IOptions<ToniOption
         {
             PersonId = people[1].Id, PeriodId = currentMonth.Id, CreatedBy = people[2].Id,
             Reason = "Hat behauptet sie hätte abgewaschen — Beweis: voller Spülbecken-Turm",
-            CreatedAt = DateTimeOffset.UtcNow.AddHours(-3),
+            CreatedAt = DateTimeOffset.UtcNow.AddHours(-1),
+            EndsAt = DateTimeOffset.UtcNow.AddHours(2),
         };
         vote.Ballots.Add(new Ballot { PersonId = people[0].Id, Choice = "ja" });
         vote.Ballots.Add(new Ballot { PersonId = people[3].Id, Choice = "nein" });

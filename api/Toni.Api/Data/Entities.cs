@@ -68,9 +68,13 @@ public class Vote
     public Guid PersonId { get; set; }
     public Guid PeriodId { get; set; }
     public required string Reason { get; set; }
+    /// <summary>Strikes the vote gives if accepted: 1, or 2 for a double strike.</summary>
+    public int Count { get; set; } = 1;
     /// <summary>Person who proposed the vote; null once that person is deleted.</summary>
     public Guid? CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    /// <summary>The vote closes by itself at this time unless enough people voted earlier.</summary>
+    public DateTimeOffset EndsAt { get; set; } = DateTimeOffset.UtcNow.AddHours(3);
     public string Status { get; set; } = VoteStatus.Offen;
     public DateTimeOffset? ResolvedAt { get; set; }
     public List<Ballot> Ballots { get; set; } = [];
