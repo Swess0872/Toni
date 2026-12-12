@@ -15,15 +15,16 @@ public static class MemberEndpoints
     public static void MapMember(this RouteGroupBuilder api)
     {
         // A double strike (count 2) adds two strikes at once; the answer is the first.
-        api.MapPost("/strikes", async (StrikeRequest req, ToniDb db, PushService push) =>
+        api.MapPost("/strikes", async (StrikeRequest req, ToniDb db, HttpContext http, PushService push) =>
         {
             if (Http.CleanReason(req.Reason) is not { } reason) return Http.Error(Http.ReasonError);
             if (StrikeCount(req) is not { } count) return Http.Error(CountError);
             if (!await db.People.AnyAsync(p => p.Id == req.PersonId && p.Active)) return Http.NotFound("Person");
             if (!await db.Periods.AnyAsync(p => p.Id == req.PeriodId)) return Http.NotFound("Zeitraum");
             var now = DateTimeOffset.UtcNow;
+            var by = CurrentUser.Get(http).PersonId;
             var strikes = Enumerable.Range(0, count)
-                .Select(_ => new Strike { PersonId = req.PersonId, PeriodId = req.PeriodId, Reason = reason, CreatedAt = now })
+                .Select(_ => new Strike { PersonId = req.PersonId, PeriodId = req.PeriodId, Reason = reason, CreatedAt = now, CreatedBy = by })
                 .ToList();
             db.Strikes.AddRange(strikes);
             await db.SaveChangesAsync();

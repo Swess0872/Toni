@@ -38,6 +38,7 @@ public static class VoteRules
             db.Strikes.Add(new Strike
             {
                 PersonId = vote.PersonId, PeriodId = vote.PeriodId, Reason = vote.Reason, Source = StrikeSource.Abstimmung, CreatedAt = now,
+                CreatedBy = vote.CreatedBy,
             });
         }
     }

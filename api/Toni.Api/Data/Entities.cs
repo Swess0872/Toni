@@ -60,6 +60,8 @@ public class Strike
     public required string Reason { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public string Source { get; set; } = StrikeSource.Direkt;
+    /// <summary>Person who entered it, or who proposed its vote. Null for a login without a person and for old strikes.</summary>
+    public Guid? CreatedBy { get; set; }
 }
 
 public class Vote

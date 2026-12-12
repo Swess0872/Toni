@@ -153,7 +153,12 @@ class _StrikeRow extends StatelessWidget {
         margin: const EdgeInsets.only(top: 7, right: 10),
         decoration: BoxDecoration(color: person.c, shape: BoxShape.circle),
       ),
-      Expanded(child: Text(strike.reason, style: t.body(size: 14, height: 1.45))),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(strike.reason, style: t.body(size: 14, height: 1.45)),
+          Text(strikeByLine(strike, context.watch<ToniStore>().sel.person(strike.createdBy)), style: t.mono(size: 11, color: t.dim2)),
+        ]),
+      ),
       if (strike.viaVote)
         Padding(
           padding: const EdgeInsets.only(left: 8),
@@ -220,4 +225,13 @@ class _Stat extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// "von Max · 12.12. 14:30"; for a strike from a vote "Abstimmung von Max · …". Without a known author only the time.
+String strikeByLine(Strike strike, Person? by) {
+  final l = strike.createdAt.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final when = '${two(l.day)}.${two(l.month)}.${l.year} ${two(l.hour)}:${two(l.minute)}';
+  if (by == null) return when;
+  return '${strike.viaVote ? 'Abstimmung von' : 'von'} ${by.name} · $when';
 }

@@ -153,6 +153,9 @@ namespace Toni.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("PeriodId")
                         .HasColumnType("uuid");
 
@@ -170,6 +173,8 @@ namespace Toni.Api.Data.Migrations
                         .HasColumnType("character varying(16)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("PeriodId");
 
@@ -293,6 +298,11 @@ namespace Toni.Api.Data.Migrations
 
             modelBuilder.Entity("Toni.Api.Data.Strike", b =>
                 {
+                    b.HasOne("Toni.Api.Data.Person", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Toni.Api.Data.Period", null)
                         .WithMany()
                         .HasForeignKey("PeriodId")

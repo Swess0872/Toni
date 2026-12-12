@@ -78,6 +78,7 @@ class Strike {
     required this.reason,
     required this.createdAt,
     required this.source,
+    this.createdBy,
   });
 
   final String id;
@@ -87,6 +88,8 @@ class Strike {
   final DateTime createdAt;
   /// "direkt" or "abstimmung".
   final String source;
+  /// Person who entered it, or who proposed its vote; null when unknown (older strikes).
+  final String? createdBy;
 
   bool get viaVote => source == 'abstimmung';
 
@@ -97,6 +100,7 @@ class Strike {
         reason: j['reason'] as String,
         createdAt: DateTime.parse(j['createdAt'] as String),
         source: j['source'] as String,
+        createdBy: j['createdBy'] as String?,
       );
 }
 

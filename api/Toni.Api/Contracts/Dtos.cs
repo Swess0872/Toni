@@ -12,9 +12,9 @@ public record PeriodDto(Guid Id, string Type, int Year, int? Month, string? Labe
     public static PeriodDto From(Period p) => new(p.Id, p.Type, p.Year, p.Month, p.Label, p.Start, p.End, p.Active);
 }
 
-public record StrikeDto(Guid Id, Guid PersonId, Guid PeriodId, string Reason, DateTimeOffset CreatedAt, string Source)
+public record StrikeDto(Guid Id, Guid PersonId, Guid PeriodId, string Reason, DateTimeOffset CreatedAt, string Source, Guid? CreatedBy)
 {
-    public static StrikeDto From(Strike s) => new(s.Id, s.PersonId, s.PeriodId, s.Reason, s.CreatedAt, s.Source);
+    public static StrikeDto From(Strike s) => new(s.Id, s.PersonId, s.PeriodId, s.Reason, s.CreatedAt, s.Source, s.CreatedBy);
 }
 
 public record VoteDto(

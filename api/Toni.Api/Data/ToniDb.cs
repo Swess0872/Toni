@@ -34,6 +34,7 @@ public class ToniDb(DbContextOptions<ToniDb> options) : DbContext(options)
             e.HasOne<Person>().WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Period>().WithMany().HasForeignKey(x => x.PeriodId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.PeriodId);
+            e.HasOne<Person>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<Vote>(e =>

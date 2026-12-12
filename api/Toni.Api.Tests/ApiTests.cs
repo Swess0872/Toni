@@ -70,7 +70,9 @@ public class ApiTests : IAsyncLifetime
         Assert.Equal("angenommen", resolved!.Status);
         var state = await State(max);
         Assert.Empty(state.Votes);
-        Assert.Contains(state.Strikes, s => s.Source == "abstimmung" && s.PersonId == vote.PersonId && s.Reason == vote.Reason);
+        // The strike remembers who proposed the vote.
+        Assert.Contains(state.Strikes, s => s.Source == "abstimmung" && s.PersonId == vote.PersonId && s.Reason == vote.Reason
+            && s.CreatedBy == vote.CreatedBy && s.CreatedBy != null);
 
         // Evaluated votes stay visible with who voted what.
         var history = await _factory.CreateClient().GetFromJsonAsync<List<VoteDto>>("/api/votes/history");
@@ -147,7 +149,11 @@ public class ApiTests : IAsyncLifetime
 
         (await lena.PostAsJsonAsync("/api/strikes", new StrikeRequest(person, state.Periods[0].Id, "Doppelt gemoppelt", 2)))
             .EnsureSuccessStatusCode();
-        Assert.Equal(before + 2, (await State(lena)).Strikes.Count(s => s.PersonId == person));
+        var after = await State(lena);
+        Assert.Equal(before + 2, after.Strikes.Count(s => s.PersonId == person));
+        // Both remember who entered them.
+        var lenaId = after.People.Single(p => p.Name == "Lena").Id;
+        Assert.All(after.Strikes.Where(s => s.Reason == "Doppelt gemoppelt"), s => Assert.Equal(lenaId, s.CreatedBy));
 
         var three = await lena.PostAsJsonAsync("/api/strikes", new StrikeRequest(person, state.Periods[0].Id, "Zu viel", 3));
         Assert.Equal(HttpStatusCode.BadRequest, three.StatusCode);
