@@ -276,3 +276,60 @@ class _VoteBar extends StatelessWidget {
     );
   }
 }
+
+/// A vote that was rejected in the last day: no strike, but the overview still shows it was tried.
+class AcquittalCard extends StatelessWidget {
+  const AcquittalCard({super.key, required this.vote});
+
+  final Vote vote;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final sel = context.watch<ToniStore>().sel;
+    final target = sel.person(vote.personId);
+    final closed = vote.resolvedAt ?? vote.endsAt ?? vote.createdAt;
+    return Hoverable(
+      onTap: () => showVoteDetail(context, vote),
+      semanticLabel: 'Wer hat wie gestimmt?',
+      radius: BorderRadius.circular(t.r),
+      builder: (context, hovered) => Container(
+        padding: EdgeInsets.symmetric(horizontal: t.pad, vertical: 14),
+        decoration: BoxDecoration(
+          color: hovered ? t.bg2 : t.bg1,
+          borderRadius: BorderRadius.circular(t.r),
+          border: Border.all(color: Color.lerp(t.line, t.neinText, 0.35)!),
+        ),
+        child: Row(children: [
+          Avatar(person: target, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                'ABSTIMMUNG ABGELEHNT · ${timeAgo(closed)}',
+                style: t.mono(size: 11, weight: FontWeight.w700, color: t.neinText, letterSpacing: 0.5),
+              ),
+              const SizedBox(height: 3),
+              Text.rich(
+                TextSpan(children: [
+                  const TextSpan(text: 'Freispruch für '),
+                  TextSpan(text: target?.name ?? '—', style: TextStyle(color: target?.c)),
+                ]),
+                style: t.head(size: 16),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '„${vote.reason}" · Ja ${vote.ja} : ${vote.nein} Nein',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: t.body(size: 13, color: t.dim, style: FontStyle.italic),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Icon(Ic.chevronR, size: 18, color: t.dim),
+        ]),
+      ),
+    );
+  }
+}

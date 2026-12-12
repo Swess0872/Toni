@@ -27,6 +27,10 @@ class Overview extends StatelessWidget {
     final banners = [
       for (final v in votes) ...[VoteBanner(key: ValueKey(v.id), vote: v, onRequireLogin: onRequireLogin), const SizedBox(height: 14)],
     ];
+    // Rejected in the last day: shown below the running votes, then they drop off.
+    final acquittals = [
+      for (final v in sel.recentAcquittals(DateTime.now())) ...[AcquittalCard(key: ValueKey(v.id), vote: v), const SizedBox(height: 14)],
+    ];
 
     final lists = [
       for (final p in sel.livePeriods())
@@ -41,8 +45,11 @@ class Overview extends StatelessWidget {
     ];
 
     if (ff == FormFactor.tv) {
-      // Wall display: live votes, or else the rotating podium, on the left; all live rankings on the right.
-      final top = votes.isNotEmpty ? Column(children: banners) : const WideBoard();
+      // Wall display: fresh acquittals, then live votes or else the rotating podium, on the left; all live rankings on the right.
+      final top = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        ...acquittals,
+        if (votes.isNotEmpty) ...banners else const WideBoard(),
+      ]);
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(flex: 5, child: top),
         const SizedBox(width: 20),
@@ -50,9 +57,10 @@ class Overview extends StatelessWidget {
       ]);
     }
 
-    // Phone and desktop: live votes, then the year / all-time podium (it stays during a vote), then the rankings.
+    // Phone and desktop: live votes and fresh acquittals, then the year / all-time podium (it stays during a vote), then the rankings.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...banners,
+      ...acquittals,
       const WideBoard(),
       const SizedBox(height: 18),
       _Grid(columns: ff == FormFactor.desktop ? 3 : 1, children: lists),

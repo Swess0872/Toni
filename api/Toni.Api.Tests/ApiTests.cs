@@ -112,7 +112,8 @@ public class ApiTests : IAsyncLifetime
         Assert.Equal(0, await keeper.CloseDueAsync(DateTimeOffset.UtcNow));
         Assert.Equal(1, await keeper.CloseDueAsync(vote.EndsAt.AddMinutes(1)));
 
-        Assert.Empty((await State(_factory.CreateClient())).Votes);
+        // The acquittal stays in the state; it is no longer open.
+        Assert.Equal("abgelehnt", (await State(_factory.CreateClient())).Votes.Single(v => v.Id == vote.Id).Status);
         var history = await _factory.CreateClient().GetFromJsonAsync<List<VoteDto>>("/api/votes/history");
         Assert.Equal("abgelehnt", history!.Single(v => v.Id == vote.Id).Status); // 1:1 is no majority for a strike
     }

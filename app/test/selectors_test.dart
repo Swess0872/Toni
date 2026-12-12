@@ -84,5 +84,28 @@ void main() {
     test('breakdown groups newest period first', () {
       expect(sel.breakdownByPeriod('a').map((g) => g.$1?.id), ['okt26', 'feb', 'jan']);
     });
+
+    test('acquittals stay visible', () {
+      Vote vote(String id, String status, String period, DateTime at) => Vote(
+            id: id, personId: 'c', periodId: period, reason: 'x', createdBy: 'a',
+            createdAt: at.subtract(const Duration(hours: 3)), status: status, resolvedAt: status == 'offen' ? null : at, ballots: const {},
+          );
+      final s = Selectors(
+        ToniData(people: data.people, periods: data.periods, strikes: data.strikes, votes: [
+          vote('old', 'abgelehnt', 'jan', DateTime(2025, 1, 20)),
+          vote('new', 'abgelehnt', 'okt26', DateTime(2026, 10, 26, 9)),
+          vote('open', 'offen', 'okt26', DateTime(2026, 10, 26, 9)),
+        ]),
+        now: DateTime(2026, 10, 26, 12),
+      );
+      expect(s.acquittals.map((v) => v.id), ['new', 'old']);
+      expect(s.recentAcquittals(DateTime(2026, 10, 26, 12)).map((v) => v.id), ['new']);
+      expect(s.recentAcquittals(DateTime(2026, 10, 27, 10)), isEmpty);
+      // A period with only an acquittal still shows up in the breakdown.
+      final groups = s.breakdownByPeriod('c');
+      expect(groups.map((g) => g.$1?.id), ['okt26', 'jan']);
+      expect(groups.last.$2, isEmpty);
+      expect(groups.last.$3.single.id, 'old');
+    });
   });
 }

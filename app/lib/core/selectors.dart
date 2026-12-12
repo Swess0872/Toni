@@ -47,6 +47,17 @@ class Selectors {
 
   List<Vote> get openVotes => data.votes.where((v) => v.status == 'offen').toList();
 
+  /// Rejected votes, newest first. Accepted ones live on as strikes.
+  late final List<Vote> acquittals = data.votes.where((v) => v.status == 'abgelehnt').toList()
+    ..sort((a, b) => _closedAt(b).compareTo(_closedAt(a)));
+
+  /// Acquittals of the last 24 hours, for the overview. [now] is passed in because
+  /// the card should disappear without waiting for the next data change.
+  List<Vote> recentAcquittals(DateTime now) =>
+      acquittals.where((v) => now.difference(_closedAt(v)) < const Duration(hours: 24)).toList();
+
+  static DateTime _closedAt(Vote v) => v.resolvedAt ?? v.endsAt ?? v.createdAt;
+
   /// People who can vote; falls back to everyone active for an older server.
   late final List<Person> voters = data.voters == null
       ? activePeople
@@ -139,13 +150,19 @@ class Selectors {
   List<Strike> personStrikes(String personId) =>
       data.strikes.where((s) => s.personId == personId).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-  /// A person's strikes grouped by period, newest period first.
-  List<(Period?, List<Strike>)> breakdownByPeriod(String personId) {
-    final groups = <String, List<Strike>>{};
+  /// A person's strikes and acquittals grouped by period, newest period first.
+  List<(Period?, List<Strike>, List<Vote>)> breakdownByPeriod(String personId) {
+    final strikes = <String, List<Strike>>{};
+    final freed = <String, List<Vote>>{};
     for (final s in personStrikes(personId)) {
-      groups.putIfAbsent(s.periodId, () => []).add(s);
+      strikes.putIfAbsent(s.periodId, () => []).add(s);
     }
-    final out = [for (final e in groups.entries) (period(e.key), e.value)];
+    for (final v in acquittals) {
+      if (v.personId == personId) freed.putIfAbsent(v.periodId, () => []).add(v);
+    }
+    final out = [
+      for (final id in {...strikes.keys, ...freed.keys}) (period(id), strikes[id] ?? <Strike>[], freed[id] ?? <Vote>[]),
+    ];
     out.sort((a, b) {
       final pa = a.$1, pb = b.$1;
       if (pa == null || pb == null) return pa == null ? 1 : -1;

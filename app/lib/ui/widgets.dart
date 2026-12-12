@@ -454,6 +454,9 @@ class ToniBadge extends StatelessWidget {
 
   factory ToniBadge.vote(BuildContext context) => ToniBadge('Abstimmung', color: context.t.magenta.withValues(alpha: 0.2), textColor: context.t.magentaText);
 
+  factory ToniBadge.acquitted(BuildContext context) =>
+      ToniBadge('Freispruch', color: ToniTheme.nein.withValues(alpha: 0.16), textColor: context.t.neinText);
+
   factory ToniBadge.won(BuildContext context) => ToniBadge('★ gewonnen', color: context.t.amber.withValues(alpha: 0.16), textColor: context.t.amberText);
 
   @override

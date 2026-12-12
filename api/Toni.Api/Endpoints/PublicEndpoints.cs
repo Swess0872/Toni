@@ -17,8 +17,9 @@ public static class PublicEndpoints
             var people = await db.People.AsNoTracking().ToListAsync();
             var periods = await db.Periods.AsNoTracking().ToListAsync();
             var strikes = await db.Strikes.AsNoTracking().ToListAsync();
+            // Open votes, and rejected ones so an acquittal stays visible. Accepted ones live on as strikes.
             var votes = await db.Votes.AsNoTracking().Include(v => v.Ballots)
-                .Where(v => v.Status == VoteStatus.Offen).ToListAsync();
+                .Where(v => v.Status != VoteStatus.Angenommen).ToListAsync();
             var voters = await VoteRules.VotersAsync(db);
             // Sorted in memory: small tables, and SQLite (tests) cannot order by DateTimeOffset.
             return new StateDto(
@@ -29,7 +30,7 @@ public static class PublicEndpoints
                 voters, VoteRules.Quorum(voters.Count));
         });
 
-        // Evaluated votes with who voted what, newest first. Open ones are part of /state.
+        // Evaluated votes with who voted what, newest first. Open and rejected ones are also part of /state.
         api.MapGet("/votes/history", async (ToniDb db) =>
         {
             var votes = await db.Votes.AsNoTracking().Include(v => v.Ballots)

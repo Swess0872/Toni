@@ -15,6 +15,7 @@ import 'package:toni/core/store.dart';
 import 'package:toni/ui/add_strike.dart';
 import 'package:toni/ui/admin.dart';
 import 'package:toni/ui/overview.dart';
+import 'package:toni/ui/person_detail.dart';
 import 'package:toni/ui/theme.dart';
 import 'package:toni/ui/votes.dart';
 
@@ -50,7 +51,13 @@ Future<ToniStore> _store() async {
       'strikes': [
         for (var i = 0; i < 23; i++) {'id': 's$i', 'personId': 'p${i % 3}', 'periodId': 'm', 'reason': 'Grund $i', 'source': 'direkt', 'createdAt': '2026-11-01T10:00:00Z'},
       ],
-      'votes': [_vote('v1', 'offen', {'p0': 'ja', 'p3': 'nein'})],
+      'votes': [
+        _vote('v1', 'offen', {'p0': 'ja', 'p3': 'nein'}),
+        // Rejected two hours ago: still on the overview, and in the person's breakdown.
+        {..._vote('v3', 'abgelehnt', {'p0': 'ja', 'p2': 'nein', 'p3': 'nein'}),
+          'reason': 'Pizza verbrannt und den Rauchmelder ausgeschaltet',
+          'resolvedAt': now.subtract(const Duration(hours: 2)).toUtc().toIso8601String()},
+      ],
     })
     ..user = AppUser(id: 'u0', username: 'dachs', role: 'admin', personId: 'p0')
     ..users = [
@@ -99,13 +106,24 @@ void main() {
     expect(find.text('Strich!'), findsOneWidget);
     // Outside TV mode the year / all-time podium stays visible below a running vote.
     expect(find.text('Monatssiege'), findsOneWidget);
+    // A vote rejected today is still shown.
+    expect(find.textContaining('Freispruch für', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('breakdown shows acquittals next to the strikes', (tester) async {
+    await _pump(tester, const PersonDetail(personId: 'p1', scope: AllScope(), scopeLabel: 'Alle Jahre'));
+    expect(find.text('Pizza verbrannt und den Rauchmelder ausgeschaltet'), findsOneWidget);
+    await tester.ensureVisible(find.text('Pizza verbrannt und den Rauchmelder ausgeschaltet'));
+    await tester.tap(find.text('Pizza verbrannt und den Rauchmelder ausgeschaltet'));
+    await tester.pumpAndSettle();
+    expect(find.text('FREISPRUCH · 2'), findsOneWidget);
   });
 
   testWidgets('who voted what, live and past', (tester) async {
     await _pump(tester, Builder(builder: (context) {
       final store = context.watch<ToniStore>();
       return Column(children: [
-        TextButton(onPressed: () => showVoteDetail(context, store.data.votes.single), child: const Text('live')),
+        TextButton(onPressed: () => showVoteDetail(context, store.sel.openVotes.single), child: const Text('live')),
         TextButton(onPressed: () => showStrikeVote(context, _voteStrike), child: const Text('past')),
       ]);
     }));

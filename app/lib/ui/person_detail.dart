@@ -73,13 +73,13 @@ class PersonDetail extends StatelessWidget {
           for (var i = 0; i < stats.length; i++) ...[if (i > 0) const SizedBox(width: 9), Expanded(child: stats[i])],
         ]),
       SizedBox(height: phone ? 11 : 20),
-      if (total == 0)
+      if (groups.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
           child: Text('Keine Striche in diesem Zeitraum.', textAlign: TextAlign.center, style: t.head(size: 15, weight: FontWeight.w500, color: t.dim)),
         )
       else
-        for (final (period, strikes) in groups)
+        for (final (period, strikes, freed) in groups)
           Padding(
             padding: const EdgeInsets.only(bottom: 18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -98,7 +98,7 @@ class PersonDetail extends StatelessWidget {
                       if (period != null && sel.periodWinners(period.id).contains(person.id)) ToniBadge.won(context),
                     ]),
                   ),
-                  Text('${strikes.length}×', style: t.mono(size: 13, weight: FontWeight.w700, color: t.amberText)),
+                  Text('${strikes.length}×', style: t.mono(size: 13, weight: FontWeight.w700, color: strikes.isEmpty ? t.dim2 : t.amberText)),
                 ]),
               ),
               for (final s in strikes)
@@ -116,6 +116,20 @@ class PersonDetail extends StatelessWidget {
                           ),
                         )
                       : _StrikeRow(strike: s, person: person),
+                ),
+              // Rejected votes: no strike, but everybody may see it was tried.
+              for (final v in freed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Hoverable(
+                    onTap: () => showVoteDetail(context, v),
+                    semanticLabel: 'Freispruch ansehen',
+                    radius: BorderRadius.circular(8),
+                    builder: (context, hovered) => Container(
+                      color: hovered ? t.bg2 : Colors.transparent,
+                      child: _AcquittalRow(vote: v),
+                    ),
+                  ),
                 ),
             ]),
           ),
@@ -148,6 +162,38 @@ class _StrikeRow extends StatelessWidget {
             Icon(Ic.chevronR, size: 16, color: t.magentaText),
           ]),
         ),
+    ]);
+  }
+}
+
+class _AcquittalRow extends StatelessWidget {
+  const _AcquittalRow({required this.vote});
+
+  final Vote vote;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(
+        width: 7,
+        height: 7,
+        margin: const EdgeInsets.only(top: 7, right: 10),
+        decoration: BoxDecoration(border: Border.all(color: t.dim2, width: 1.5), shape: BoxShape.circle),
+      ),
+      Expanded(
+        child: Text(
+          vote.reason,
+          style: t.body(size: 14, height: 1.45, color: t.dim).copyWith(decoration: TextDecoration.lineThrough, decorationColor: t.dim2),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          ToniBadge.acquitted(context),
+          Icon(Ic.chevronR, size: 16, color: t.neinText),
+        ]),
+      ),
     ]);
   }
 }
