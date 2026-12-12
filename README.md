@@ -85,6 +85,22 @@ kubectl -n toni create secret generic toni-secrets \
 
 Mit `admin` und diesem Passwort meldest du dich in Toni zum ersten Mal an.
 
+**Benachrichtigungen (Web Push, optional):** Die PWA bekommt Push-Nachrichten, sobald das Secret ein VAPID-Schlüsselpaar enthält. Erzeugen und eintragen, ohne dass der private Schlüssel angezeigt wird:
+
+```bash
+pem=$(mktemp)
+openssl ecparam -name prime256v1 -genkey -noout -out "$pem"
+b64url() { base64 | tr '/+' '_-' | tr -d '=\n'; }
+pub=$(openssl ec -in "$pem" -pubout -outform DER 2>/dev/null | tail -c 65 | b64url)
+priv=$(openssl ec -in "$pem" -outform DER 2>/dev/null | tail -c +8 | head -c 32 | b64url)
+kubectl -n toni patch secret toni-secrets --type merge \
+  -p "{\"stringData\":{\"vapidPublicKey\":\"$pub\",\"vapidPrivateKey\":\"$priv\"}}"
+rm "$pem"
+kubectl -n toni rollout restart deployment/api
+```
+
+Das Schlüsselpaar nicht mehr wechseln: Mit einem neuen Paar müssen alle Geräte die Benachrichtigungen neu aktivieren. Auf dem iPhone gibt es Push nur, wenn Toni zum Home-Bildschirm hinzugefügt ist (ab iOS 16.4).
+
 **3. Toni bei Argo CD anmelden:**
 
 ```bash

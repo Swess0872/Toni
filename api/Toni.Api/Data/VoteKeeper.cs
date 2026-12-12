@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Toni.Api.Hubs;
+using Toni.Api.Push;
 
 namespace Toni.Api.Data;
 
@@ -42,8 +43,11 @@ public static class VoteRules
     }
 }
 
-/// <summary>Closes votes whose time is up, so nobody has to evaluate them by hand.</summary>
-public class VoteKeeper(IServiceScopeFactory scopes, IHubContext<StateHub> hub, IHostEnvironment env, ILogger<VoteKeeper> log)
+/// <summary>
+/// Closes votes whose time is up, so nobody has to evaluate them by hand, and reminds
+/// those who have not voted shortly before.
+/// </summary>
+public class VoteKeeper(IServiceScopeFactory scopes, IHubContext<StateHub> hub, PushService push, IHostEnvironment env, ILogger<VoteKeeper> log)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -54,7 +58,9 @@ public class VoteKeeper(IServiceScopeFactory scopes, IHubContext<StateHub> hub, 
         {
             try
             {
-                if (await CloseDueAsync(DateTimeOffset.UtcNow, stop) > 0)
+                var now = DateTimeOffset.UtcNow;
+                await RemindAsync(now, stop);
+                if (await CloseDueAsync(now, stop) > 0)
                     await hub.Clients.All.SendAsync(StateHub.Changed, stop);
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -77,7 +83,25 @@ public class VoteKeeper(IServiceScopeFactory scopes, IHubContext<StateHub> hub, 
         {
             await db.SaveChangesAsync(ct);
             log.LogInformation("{Count} abgelaufene Abstimmung(en) ausgewertet", due.Count);
+            foreach (var vote in due) await push.VoteClosedAsync(db, vote, ct);
         }
+        return due.Count;
+    }
+
+    /// <summary>How long before its end a vote reminds those who have not voted.</summary>
+    public static readonly TimeSpan RemindBefore = TimeSpan.FromMinutes(30);
+
+    /// <summary>Sends the "ends soon" push once per open vote. Returns how many votes reminded.</summary>
+    public async Task<int> RemindAsync(DateTimeOffset now, CancellationToken ct = default)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ToniDb>();
+        var open = await db.Votes.Include(v => v.Ballots).Where(v => v.Status == VoteStatus.Offen && !v.Reminded).ToListAsync(ct);
+        var due = open.Where(v => v.EndsAt - RemindBefore <= now && v.EndsAt > now).ToList();
+        foreach (var vote in due) vote.Reminded = true;
+        if (due.Count == 0) return 0;
+        await db.SaveChangesAsync(ct);
+        foreach (var vote in due) await push.VoteEndsSoonAsync(db, vote, ct);
         return due.Count;
     }
 }

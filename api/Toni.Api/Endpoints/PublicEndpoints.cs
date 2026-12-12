@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Toni.Api.Auth;
 using Toni.Api.Contracts;
 using Toni.Api.Data;
+using Toni.Api.Push;
 
 namespace Toni.Api.Endpoints;
 
@@ -36,6 +37,9 @@ public static class PublicEndpoints
             // Sorted in memory: SQLite (tests) cannot order by DateTimeOffset.
             return votes.OrderByDescending(v => v.ResolvedAt ?? v.CreatedAt).Take(200).Select(VoteDto.From).ToList();
         });
+
+        api.MapGet("/push/key", (PushService push, IOptions<ToniOptions> o) =>
+            new PushKeyDto(push.Enabled ? o.Value.VapidPublicKey : null));
 
         api.MapGet("/config", (IOptions<ToniOptions> o) => new ConfigDto(
             o.Value.DemoMode

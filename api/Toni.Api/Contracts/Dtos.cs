@@ -65,3 +65,12 @@ public record AvatarRequest(string? Avatar);
 public record PasswordRequest(string Password);
 
 public record ErrorDto(string Error);
+
+/// <summary><paramref name="PublicKey"/> is null while the server has no VAPID keys: then the app offers no notifications.</summary>
+public record PushKeyDto(string? PublicKey);
+/// <summary>A browser's push subscription, keys base64url as the browser gives them.</summary>
+public record PushDeviceRequest(string Endpoint, string P256dh, string Auth);
+public record PushEndpointRequest(string Endpoint);
+/// <summary>Push kinds the login switched off; <paramref name="Kinds"/> lists all there are.</summary>
+public record PushSettingsDto(IReadOnlyList<string> Muted, IReadOnlyList<string> Kinds);
+public record PushMutedRequest(IReadOnlyList<string> Muted);

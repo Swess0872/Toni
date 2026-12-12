@@ -75,6 +75,8 @@ public class Vote
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     /// <summary>The vote closes by itself at this time unless enough people voted earlier.</summary>
     public DateTimeOffset EndsAt { get; set; } = DateTimeOffset.UtcNow.AddHours(3);
+    /// <summary>The "ends soon" push went out, so it is sent only once.</summary>
+    public bool Reminded { get; set; }
     public string Status { get; set; } = VoteStatus.Offen;
     public DateTimeOffset? ResolvedAt { get; set; }
     public List<Ballot> Ballots { get; set; } = [];
@@ -95,4 +97,30 @@ public class User
     public string PasswordHash { get; set; } = "";
     public string Role { get; set; } = Roles.Mitglied;
     public Guid? PersonId { get; set; }
+    /// <summary>Push kinds (see <see cref="PushKind"/>) this login does not want, comma-separated.</summary>
+    public string MutedPush { get; set; } = "";
+}
+
+/// <summary>What a push notification is about; each can be switched off per login.</summary>
+public static class PushKind
+{
+    public const string Abstimmung = "abstimmung";
+    public const string Erinnerung = "erinnerung";
+    public const string Ergebnis = "ergebnis";
+    public const string Strich = "strich";
+    public const string Monat = "monat";
+
+    public static readonly string[] All = [Abstimmung, Erinnerung, Ergebnis, Strich, Monat];
+}
+
+/// <summary>A browser (PWA) that receives Web Push for a login.</summary>
+public class PushDevice
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    /// <summary>The push service URL of this browser; unique.</summary>
+    public required string Endpoint { get; set; }
+    public required string P256dh { get; set; }
+    public required string Auth { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

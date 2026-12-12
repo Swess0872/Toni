@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../core/api.dart';
 import '../core/models.dart';
 import '../core/store.dart';
+import 'push_settings.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -141,6 +142,7 @@ class _ProfileFormState extends State<ProfileForm> {
             ),
           ),
         ),
+      const PushSettings(),
       Container(
         padding: const EdgeInsets.only(top: 20),
         decoration: BoxDecoration(border: Border(top: BorderSide(color: t.line))),

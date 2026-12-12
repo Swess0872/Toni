@@ -8,6 +8,7 @@ import 'package:signalr_netcore/signalr_client.dart';
 
 import 'api.dart';
 import 'models.dart';
+import 'push.dart';
 import 'selectors.dart';
 
 /// App-wide data and session. Every action goes to the server and then reloads
@@ -55,6 +56,7 @@ class ToniStore extends ChangeNotifier {
     await Future.wait([_loadConfig(), _loadMe()]);
     await refresh();
     _startLive();
+    unawaited(_syncPush());
   }
 
   void _loadCache() {
@@ -181,6 +183,7 @@ class ToniStore extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await _dropPush();
     await _clearSession();
     notifyListeners();
   }
@@ -220,6 +223,62 @@ class ToniStore extends ChangeNotifier {
   /// Evaluated votes with who voted what, newest first. Loaded on demand, not cached.
   Future<List<Vote>> voteHistory() async =>
       [for (final v in await api.get('/votes/history') as List) Vote.fromJson(v as Map<String, dynamic>)];
+
+  // ---- Benachrichtigungen (Web Push) ---------------------------------------
+
+  /// The server's VAPID key; null if the server offers no notifications.
+  Future<String?> pushKey() async => (await api.get('/push/key') as Map<String, dynamic>)['publicKey'] as String?;
+
+  /// Push kinds the login switched off.
+  Future<List<String>> pushMuted() async =>
+      ((await api.get('/me/push') as Map<String, dynamic>)['muted'] as List).cast<String>();
+
+  Future<void> setPushMuted(List<String> muted) async {
+    if (offline) throw ApiException(offlineMessage);
+    await api.put('/me/push/muted', {'muted': muted});
+  }
+
+  /// Asks the browser for permission and registers it for the logged-in user.
+  /// False if the user declined in the browser.
+  Future<bool> enablePush() async {
+    if (offline) throw ApiException(offlineMessage);
+    final key = await pushKey();
+    if (key == null) throw ApiException('Benachrichtigungen sind auf dem Server nicht eingerichtet.');
+    final BrowserPush? push;
+    try {
+      push = await subscribePush(key);
+    } catch (_) {
+      throw ApiException('Benachrichtigungen konnten in diesem Browser nicht aktiviert werden.');
+    }
+    if (push == null) return false;
+    await api.put('/me/push', push.toJson());
+    return true;
+  }
+
+  Future<void> disablePush() async {
+    if (offline) throw ApiException(offlineMessage);
+    await _dropPush();
+  }
+
+  /// Unregisters this browser at the server and at the push service. Never throws:
+  /// logging out must work even when this fails.
+  Future<void> _dropPush() async {
+    try {
+      final push = await currentPush();
+      if (push == null) return;
+      if (isLoggedIn) await api.post('/me/push/remove', {'endpoint': push.endpoint});
+      await unsubscribePush();
+    } catch (_) {}
+  }
+
+  /// Browsers renew subscriptions now and then; this keeps the server's copy current.
+  Future<void> _syncPush() async {
+    if (!isLoggedIn) return;
+    try {
+      final push = await currentPush();
+      if (push != null) await api.put('/me/push', push.toJson());
+    } catch (_) {}
+  }
 
   // ---- Profil ---------------------------------------------------------------
 

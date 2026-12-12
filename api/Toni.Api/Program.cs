@@ -10,6 +10,7 @@ using Toni.Api.Auth;
 using Toni.Api.Data;
 using Toni.Api.Endpoints;
 using Toni.Api.Hubs;
+using Toni.Api.Push;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,6 +31,9 @@ builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<Seeder>();
 builder.Services.AddSingleton<MonthKeeper>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<MonthKeeper>());
+builder.Services.AddSingleton<IPushSender, WebPushSender>();
+builder.Services.AddSingleton<PushService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PushService>());
 builder.Services.AddSingleton<VoteKeeper>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<VoteKeeper>());
 

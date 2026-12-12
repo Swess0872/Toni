@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Toni.Api.Contracts;
 using Toni.Api.Data;
+using Toni.Api.Push;
 
 namespace Toni.Api.Tests;
 
@@ -17,17 +18,24 @@ public class ToniFactory : WebApplicationFactory<Program>
 {
     readonly SqliteConnection _connection = new("DataSource=:memory:");
 
+    /// <summary>Records instead of sending; see <see cref="FakePushSender"/>.</summary>
+    public FakePushSender Push { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         _connection.Open();
         builder.UseEnvironment("Testing");
         builder.UseSetting("Toni:JwtKey", "test-key-0123456789abcdef0123456789abcdef");
         builder.UseSetting("Toni:DemoMode", "true");
+        builder.UseSetting("Toni:VapidPublicKey", "test-public");
+        builder.UseSetting("Toni:VapidPrivateKey", "test-private");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<ToniDb>>();
             services.RemoveAll<IDbContextOptionsConfiguration<ToniDb>>();
             services.AddDbContext<ToniDb>(o => o.UseSqlite(_connection));
+            services.RemoveAll<IPushSender>();
+            services.AddSingleton<IPushSender>(Push);
         });
     }
 

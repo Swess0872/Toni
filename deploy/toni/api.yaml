@@ -30,6 +30,12 @@ spec:
               value: admin
             - name: Toni__AdminPassword
               valueFrom: { secretKeyRef: { name: toni-secrets, key: adminPassword } }
+            # Web Push (Benachrichtigungen der PWA). Optional: ohne die Schlüssel
+            # bietet die App keine Benachrichtigungen an. Erzeugen: siehe README.
+            - name: Toni__VapidPublicKey
+              valueFrom: { secretKeyRef: { name: toni-secrets, key: vapidPublicKey, optional: true } }
+            - name: Toni__VapidPrivateKey
+              valueFrom: { secretKeyRef: { name: toni-secrets, key: vapidPrivateKey, optional: true } }
           # Kubernetes schickt erst Anfragen, wenn die API die Datenbank erreicht.
           readinessProbe:
             httpGet: { path: /readyz, port: 8080 }

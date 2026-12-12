@@ -8,6 +8,7 @@ public class ToniDb(DbContextOptions<ToniDb> options) : DbContext(options)
     public DbSet<Period> Periods => Set<Period>();
     public DbSet<Strike> Strikes => Set<Strike>();
     public DbSet<Vote> Votes => Set<Vote>();
+    public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<Ballot> Ballots => Set<Ballot>();
     public DbSet<User> Users => Set<User>();
 
@@ -57,7 +58,17 @@ public class ToniDb(DbContextOptions<ToniDb> options) : DbContext(options)
             e.Property(x => x.Username).HasMaxLength(40);
             e.Property(x => x.Role).HasMaxLength(16);
             e.HasIndex(x => x.Username).IsUnique();
+            e.Property(x => x.MutedPush).HasMaxLength(200);
             e.HasOne<Person>().WithMany().HasForeignKey(x => x.PersonId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<PushDevice>(e =>
+        {
+            e.Property(x => x.Endpoint).HasMaxLength(1000);
+            e.Property(x => x.P256dh).HasMaxLength(200);
+            e.Property(x => x.Auth).HasMaxLength(100);
+            e.HasIndex(x => x.Endpoint).IsUnique();
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

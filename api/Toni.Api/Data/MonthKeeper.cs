@@ -1,14 +1,15 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Toni.Api.Hubs;
+using Toni.Api.Push;
 
 namespace Toni.Api.Data;
 
 /// <summary>
 /// Creates the current month as a period as soon as it starts, so nobody has to
-/// remember it and strikes never land in last month by default.
+/// remember it and strikes never land in last month by default. Then announces last month's Toni.
 /// </summary>
-public class MonthKeeper(IServiceScopeFactory scopes, IHubContext<StateHub> hub, IHostEnvironment env, ILogger<MonthKeeper> log)
+public class MonthKeeper(IServiceScopeFactory scopes, IHubContext<StateHub> hub, PushService push, IHostEnvironment env, ILogger<MonthKeeper> log)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -38,6 +39,9 @@ public class MonthKeeper(IServiceScopeFactory scopes, IHubContext<StateHub> hub,
         if (await db.Periods.AnyAsync(p => p.Type == PeriodType.Monat && p.Month == month && p.Year == today.Year, ct)) return false;
         db.Periods.Add(Seeder.Month(month, today.Year));
         await db.SaveChangesAsync(ct);
+        var (lastMonth, lastYear) = month == 0 ? (11, today.Year - 1) : (month - 1, today.Year);
+        var last = await db.Periods.FirstOrDefaultAsync(p => p.Type == PeriodType.Monat && p.Month == lastMonth && p.Year == lastYear, ct);
+        if (last is not null) await push.MonthWonAsync(db, last, ct);
         log.LogInformation("Monat {Month}/{Year} angelegt", today.Month, today.Year);
         return true;
     }

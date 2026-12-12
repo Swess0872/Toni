@@ -8,6 +8,11 @@ public class ToniOptions
     public int SessionDays { get; set; } = 90;
     /// <summary>An open vote closes by itself after this many hours.</summary>
     public int VoteHours { get; set; } = 3;
+    /// <summary>Web Push keys (base64url). Without them the app does not offer notifications.</summary>
+    public string? VapidPublicKey { get; set; }
+    public string? VapidPrivateKey { get; set; }
+    /// <summary>Contact for the push services, a mailto: or https: URL.</summary>
+    public string VapidSubject { get; set; } = "https://toni.techstein.ch";
     /// <summary>
     /// Fills an empty database with the prototype's demo group and shows the
     /// demo-login chips in the login modal. Only for local/staging builds.

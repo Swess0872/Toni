@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Toni.Api.Auth;
 using Toni.Api.Contracts;
 using Toni.Api.Data;
+using Toni.Api.Push;
 
 namespace Toni.Api.Endpoints;
 
@@ -18,13 +19,14 @@ public static class AdminEndpoints
             await db.Votes.Where(v => v.Id == id).ExecuteDeleteAsync() > 0 ? Results.NoContent() : Http.NotFound("Abstimmung"));
 
         // Votes close by themselves (see VoteRules); an admin may close one early, even without ballots.
-        api.MapPost("/votes/{id:guid}/resolve", async (Guid id, ToniDb db) =>
+        api.MapPost("/votes/{id:guid}/resolve", async (Guid id, ToniDb db, PushService push) =>
         {
             var vote = await db.Votes.Include(v => v.Ballots).FirstOrDefaultAsync(v => v.Id == id);
             if (vote is null) return Http.NotFound("Abstimmung");
             if (vote.Status != VoteStatus.Offen) return Http.Error("Die Abstimmung ist bereits ausgewertet.", StatusCodes.Status409Conflict);
             VoteRules.Close(db, vote, DateTimeOffset.UtcNow);
             await db.SaveChangesAsync();
+            await push.VoteClosedAsync(db, vote);
             return Results.Ok(VoteDto.From(vote));
         });
 
