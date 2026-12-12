@@ -240,15 +240,15 @@ class ToniStore extends ChangeNotifier {
 
   /// Asks the browser for permission and registers it for the logged-in user.
   /// False if the user declined in the browser.
-  Future<bool> enablePush() async {
+  /// [key] is the server's key, loaded before the tap: asking the server first would
+  /// cost the tap its user gesture, and Chrome may then not ask for permission.
+  Future<bool> enablePush(String key) async {
     if (offline) throw ApiException(offlineMessage);
-    final key = await pushKey();
-    if (key == null) throw ApiException('Benachrichtigungen sind auf dem Server nicht eingerichtet.');
     final BrowserPush? push;
     try {
       push = await subscribePush(key);
-    } catch (_) {
-      throw ApiException('Benachrichtigungen konnten in diesem Browser nicht aktiviert werden.');
+    } catch (e) {
+      throw ApiException('Benachrichtigungen konnten in diesem Browser nicht aktiviert werden ($e).');
     }
     if (push == null) return false;
     await api.put('/me/push', push.toJson());

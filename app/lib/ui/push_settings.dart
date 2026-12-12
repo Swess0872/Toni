@@ -28,7 +28,7 @@ class PushSettings extends StatefulWidget {
 class _PushSettingsState extends State<PushSettings> {
   final _availability = pushAvailability();
   bool _loading = true;
-  bool _serverReady = false;
+  String? _key;
   bool _on = false;
   bool _busy = false;
   List<String> _muted = [];
@@ -43,30 +43,42 @@ class _PushSettingsState extends State<PushSettings> {
   Future<void> _load() async {
     final store = context.read<ToniStore>();
     try {
-      _serverReady = await store.pushKey() != null;
-      if (_serverReady && _availability == PushAvailability.available) {
+      _key = await store.pushKey();
+      if (_key != null && _availability == PushAvailability.available) {
         _on = await currentPush() != null;
         if (_on) _muted = await store.pushMuted();
       }
     } on ApiException {
-      _serverReady = false;
+      _key = null;
     }
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _enable() async {
     final store = context.read<ToniStore>();
-    setState(() => _busy = true);
-    var granted = false;
-    final ok = await guarded(context, () async {
-      granted = await store.enablePush();
-      if (granted) _muted = await store.pushMuted();
+    setState(() {
+      _busy = true;
+      _note = null;
     });
+    // Errors show here, not in a snackbar: on a phone this sheet covers the snackbar.
+    String? note;
+    var on = false;
+    try {
+      on = await store.enablePush(_key!);
+      if (on) _muted = await store.pushMuted();
+      if (!on) {
+        note = 'Benachrichtigungen sind nicht erlaubt. Kam keine Abfrage, erlaube sie in den '
+            'Website-Einstellungen des Browsers (Chrome: Schloss bzw. Regler links neben der Adresse '
+            '→ Berechtigungen → Benachrichtigungen) und tippe dann nochmals.';
+      }
+    } on ApiException catch (e) {
+      note = e.message;
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _on = ok && granted;
-      _note = ok && !granted ? 'Du hast Benachrichtigungen im Browser nicht erlaubt.' : null;
+      _on = on;
+      _note = note;
     });
   }
 
@@ -93,7 +105,7 @@ class _PushSettingsState extends State<PushSettings> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    if (t.tv || _loading || !_serverReady || _availability == PushAvailability.unsupported) return const SizedBox();
+    if (t.tv || _loading || _key == null || _availability == PushAvailability.unsupported) return const SizedBox();
 
     Widget hint(String text) => Container(
           padding: const EdgeInsets.all(11),
@@ -114,7 +126,7 @@ class _PushSettingsState extends State<PushSettings> {
             full: true,
             icon: Icons.notifications_active_outlined,
             onPressed: _busy ? null : _enable,
-            child: const Text('Benachrichtigungen aktivieren'),
+            child: Text(_busy ? 'Wird aktiviert …' : 'Benachrichtigungen aktivieren'),
           ),
           if (_note != null)
             Padding(padding: const EdgeInsets.only(top: 8), child: Text(_note!, style: t.body(size: 13, color: t.neinText))),

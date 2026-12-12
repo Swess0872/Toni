@@ -44,11 +44,21 @@ Future<BrowserPush?> subscribe(String publicKey) async {
   // First, while the tap still counts as a user gesture (Safari insists).
   final permission = (await web.Notification.requestPermission().toDart).toDart;
   if (permission != 'granted') return null;
-  final reg = await web.window.navigator.serviceWorker.ready.toDart.timeout(const Duration(seconds: 15));
-  final existing = await reg.pushManager.getSubscription().toDart;
+  // Normally registered by flutter_bootstrap.js; register it here if that did not happen.
+  final sw = web.window.navigator.serviceWorker;
+  if (await sw.getRegistration().toDart == null) await sw.register('service-worker.js'.toJS).toDart;
+  final reg = await sw.ready.toDart.timeout(const Duration(seconds: 15));
+  final key = _decode(publicKey);
+  var existing = await reg.pushManager.getSubscription().toDart;
+  // Made with another server key (e.g. the keys were generated again): the server's
+  // messages would be refused, and Chrome refuses a second key. Start over.
+  if (existing != null && !_sameKey(existing, key)) {
+    await existing.unsubscribe().toDart;
+    existing = null;
+  }
   final sub = existing ??
       await reg.pushManager
-          .subscribe(web.PushSubscriptionOptionsInit(userVisibleOnly: true, applicationServerKey: _decode(publicKey).toJS))
+          .subscribe(web.PushSubscriptionOptionsInit(userVisibleOnly: true, applicationServerKey: key.toJS))
           .toDart;
   return _toPush(sub);
 }
@@ -66,6 +76,16 @@ BrowserPush _toPush(web.PushSubscription sub) {
   }
 
   return BrowserPush(sub.endpoint, key('p256dh'), key('auth'));
+}
+
+bool _sameKey(web.PushSubscription sub, Uint8List key) {
+  final had = sub.options.applicationServerKey?.toDart.asUint8List();
+  if (had == null) return true; // the browser does not tell; keep it
+  if (had.length != key.length) return false;
+  for (var i = 0; i < key.length; i++) {
+    if (had[i] != key[i]) return false;
+  }
+  return true;
 }
 
 Uint8List _decode(String base64url) => base64Url.decode(base64Url.normalize(base64url));
