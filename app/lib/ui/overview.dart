@@ -386,7 +386,10 @@ class _RestChip extends StatelessWidget {
           const SizedBox(width: 8),
           Avatar(person: row.person, size: 26),
           const SizedBox(width: 8),
-          Text(row.person.name, style: t.body(size: 14, weight: FontWeight.w600)),
+          // A long name on a narrow phone is shortened instead of overflowing the chip.
+          Flexible(
+            child: Text(row.person.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body(size: 14, weight: FontWeight.w600)),
+          ),
           const SizedBox(width: 8),
           Tally(count: row.count),
         ]),
