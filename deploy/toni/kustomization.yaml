@@ -11,7 +11,7 @@ resources:
 images:
   - name: toni-api
     newName: ghcr.io/swess0872/toni-api
-    newTag: sha-df924f1
+    newTag: sha-735ecd3
   - name: toni-web
     newName: ghcr.io/swess0872/toni-web
-    newTag: sha-df924f1
+    newTag: sha-735ecd3
