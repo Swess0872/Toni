@@ -47,7 +47,6 @@ public class PushService(IServiceScopeFactory scopes, IPushSender sender, IOptio
     : BackgroundService
 {
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-CH");
     static readonly string[] Months =
         ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
@@ -60,9 +59,11 @@ public class PushService(IServiceScopeFactory scopes, IPushSender sender, IOptio
 
     // ---- Events ----------------------------------------------------------------
 
-    public async Task VoteStartedAsync(ToniDb db, Vote vote, CancellationToken ct = default)
+    public Task VoteStartedAsync(ToniDb db, Vote vote, CancellationToken ct = default) =>
+        GuardAsync(() => VoteStartedCoreAsync(db, vote, ct));
+
+    async Task VoteStartedCoreAsync(ToniDb db, Vote vote, CancellationToken ct)
     {
-        if (!Enabled) return;
         var target = await NameAsync(db, vote.PersonId, ct);
         var by = vote.CreatedBy is { } c ? await NameAsync(db, c, ct) : null;
         var what = vote.Count == 2 ? "Doppelstrich" : "Strich";
@@ -71,9 +72,11 @@ public class PushService(IServiceScopeFactory scopes, IPushSender sender, IOptio
             await VoteRules.VotersAsync(db, ct), except: vote.CreatedBy, ct);
     }
 
-    public async Task VoteEndsSoonAsync(ToniDb db, Vote vote, CancellationToken ct = default)
+    public Task VoteEndsSoonAsync(ToniDb db, Vote vote, CancellationToken ct = default) =>
+        GuardAsync(() => VoteEndsSoonCoreAsync(db, vote, ct));
+
+    async Task VoteEndsSoonCoreAsync(ToniDb db, Vote vote, CancellationToken ct)
     {
-        if (!Enabled) return;
         var target = await NameAsync(db, vote.PersonId, ct);
         var missing = (await VoteRules.VotersAsync(db, ct)).Where(id => vote.Ballots.All(b => b.PersonId != id)).ToList();
         await NotifyAsync(db, PushKind.Erinnerung,
@@ -81,9 +84,11 @@ public class PushService(IServiceScopeFactory scopes, IPushSender sender, IOptio
             missing, ct: ct);
     }
 
-    public async Task VoteClosedAsync(ToniDb db, Vote vote, CancellationToken ct = default)
+    public Task VoteClosedAsync(ToniDb db, Vote vote, CancellationToken ct = default) =>
+        GuardAsync(() => VoteClosedCoreAsync(db, vote, ct));
+
+    async Task VoteClosedCoreAsync(ToniDb db, Vote vote, CancellationToken ct)
     {
-        if (!Enabled) return;
         var target = await NameAsync(db, vote.PersonId, ct);
         var ja = vote.Ballots.Count(b => b.Choice == "ja");
         var nein = vote.Ballots.Count - ja;
@@ -93,18 +98,22 @@ public class PushService(IServiceScopeFactory scopes, IPushSender sender, IOptio
         await NotifyAsync(db, PushKind.Ergebnis, new PushNote(title, $"„{vote.Reason}“ — Ja {ja} : {nein} Nein", $"vote-{vote.Id}"), ct: ct);
     }
 
-    public async Task StruckAsync(ToniDb db, Strike strike, int count, CancellationToken ct = default)
+    public Task StruckAsync(ToniDb db, Strike strike, int count, CancellationToken ct = default) =>
+        GuardAsync(() => StruckCoreAsync(db, strike, count, ct));
+
+    async Task StruckCoreAsync(ToniDb db, Strike strike, int count, CancellationToken ct)
     {
-        if (!Enabled) return;
         await NotifyAsync(db, PushKind.Strich,
             new PushNote(count == 2 ? "Du hast einen Doppelstrich!" : "Du hast einen Strich!", $"„{strike.Reason}“", $"strike-{strike.Id}"),
             [strike.PersonId], ct: ct);
     }
 
     /// <summary>Announces who had the most strikes in <paramref name="month"/>, if anybody had one.</summary>
-    public async Task MonthWonAsync(ToniDb db, Period month, CancellationToken ct = default)
+    public Task MonthWonAsync(ToniDb db, Period month, CancellationToken ct = default) =>
+        GuardAsync(() => MonthWonCoreAsync(db, month, ct));
+
+    async Task MonthWonCoreAsync(ToniDb db, Period month, CancellationToken ct)
     {
-        if (!Enabled) return;
         var counts = await db.Strikes.Where(s => s.PeriodId == month.Id).GroupBy(s => s.PersonId)
             .Select(g => new { PersonId = g.Key, Count = g.Count() }).ToListAsync(ct);
         if (counts.Count == 0) return;
@@ -118,6 +127,20 @@ public class PushService(IServiceScopeFactory scopes, IPushSender sender, IOptio
     }
 
     // ---- Delivery --------------------------------------------------------------
+
+    /// <summary>A notification is a side effect: when it fails, the change it reports must still succeed.</summary>
+    async Task GuardAsync(Func<Task> notify)
+    {
+        if (!Enabled) return;
+        try
+        {
+            await notify();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.LogWarning(e, "Push-Nachrichten konnten nicht vorbereitet werden");
+        }
+    }
 
     /// <summary>
     /// Queues <paramref name="note"/> for every device of the logins of <paramref name="persons"/>
@@ -161,6 +184,7 @@ public class PushService(IServiceScopeFactory scopes, IPushSender sender, IOptio
     static async Task<string> NameAsync(ToniDb db, Guid personId, CancellationToken ct) =>
         await db.People.Where(p => p.Id == personId).Select(p => p.Name).FirstOrDefaultAsync(ct) ?? "—";
 
-    /// <summary>Local wall-clock time (the pod runs with TZ=Europe/Zurich).</summary>
-    static string Time(DateTimeOffset at) => at.ToLocalTime().ToString("HH:mm", De);
+    /// <summary>Local wall-clock time (the pod runs with TZ=Europe/Zurich). Invariant culture: the API runs
+    /// in globalization-invariant mode, where asking for de-CH throws.</summary>
+    static string Time(DateTimeOffset at) => at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
 }
