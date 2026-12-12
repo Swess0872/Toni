@@ -50,13 +50,10 @@ class Overview extends StatelessWidget {
       ]);
     }
 
-    // Phone and desktop: live votes, then year and all-time podium below each other, then the rankings.
-    final year = sel.currentYear;
+    // Phone and desktop: live votes, then the year / all-time podium (it stays during a vote), then the rankings.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...banners,
-      ScopeBoard(title: 'Jahr $year', sub: 'Monatssiege', rows: sel.yearWins(year), scope: YearScope(year)),
-      const SizedBox(height: 16),
-      ScopeBoard(title: 'Gesamt', sub: 'Jahressiege', rows: sel.yearTitles(), scope: const AllScope()),
+      const WideBoard(),
       const SizedBox(height: 18),
       _Grid(columns: ff == FormFactor.desktop ? 3 : 1, children: lists),
     ]);
@@ -195,25 +192,6 @@ class _WideBoardState extends State<WideBoard> {
       ),
     );
   }
-}
-
-/// One fixed podium (year or all time), without rotation.
-class ScopeBoard extends StatelessWidget {
-  const ScopeBoard({super.key, required this.title, required this.sub, required this.rows, required this.scope});
-
-  final String title;
-  final String sub;
-  final List<Ranked> rows;
-  final Scope scope;
-
-  @override
-  Widget build(BuildContext context) => Panel(
-        child: Column(children: [
-          _BoardHead(title: title, sub: sub),
-          const SizedBox(height: 14),
-          _BoardBody(rows: rows, scope: scope),
-        ]),
-      );
 }
 
 class _BoardHead extends StatelessWidget {
